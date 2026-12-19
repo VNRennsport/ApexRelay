@@ -1,0 +1,1014 @@
+diff --git a/android/app/src/test/java/dev/apexrelay/BoundaryTest.java b/android/app/src/test/java/dev/apexrelay/BoundaryTest.java
+new file mode 100644
+index 0000000..a3ee5d9
+--- /dev/null
++++ b/android/app/src/test/java/dev/apexrelay/BoundaryTest.java
+@@ -0,0 +1,225 @@
++package dev.apexrelay;
++
++import static android.view.MotionEvent.*;
++import static org.junit.Assert.*;
++
++import android.os.*;
++import android.view.*;
++import java.util.concurrent.TimeUnit;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.*;
++import org.robolectric.shadows.*;
++
++// Adapted from the independent audit. Assert safety, not the historical failure.
++@RunWith(RobolectricTestRunner.class)
++@Config(
++    sdk = {34, 35},
++    qualifiers = "w800dp-h400dp-land-mdpi")
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class BoundaryTest {
++  MotionFaultTest r = new MotionFaultTest();
++  MainActivity a;
++  long down;
++
++  @Before
++  public void start() {
++    r.setup();
++    a = r.a;
++  }
++
++  @After
++  public void stop() {
++    r.stop();
++    r.activity.pause().stop().destroy();
++  }
++
++  long now() {
++    return SystemClock.uptimeMillis();
++  }
++
++  void step(int ms) {
++    ShadowSystemClock.advanceBy(ms, TimeUnit.MILLISECONDS);
++  }
++
++  void playTouch(boolean full) {
++    a.drive.touch = true;
++    r.play(full);
++    step(3);
++    a.frame(r.page);
++  }
++
++  PointerCoords[] coords(float... triples) {
++    PointerCoords[] q = new PointerCoords[triples.length / 3];
++    for (int i = 0; i < q.length; i++) {
++      q[i] = new PointerCoords();
++      q[i].x = triples[3 * i + 1];
++      q[i].y = triples[3 * i + 2];
++      q[i].pressure = 1;
++      q[i].size = .5f;
++    }
++    return q;
++  }
++
++  MotionEvent make(long t, int action, int flags, float... triples) {
++    if (action == ACTION_DOWN) down = t;
++    PointerProperties[] p = new PointerProperties[triples.length / 3];
++    for (int i = 0; i < p.length; i++) {
++      p[i] = new PointerProperties();
++      p[i].id = (int) triples[3 * i];
++      p[i].toolType = TOOL_TYPE_FINGER;
++    }
++    return MotionEvent.obtain(
++        down,
++        t,
++        action,
++        p.length,
++        p,
++        coords(triples),
++        0,
++        0,
++        1,
++        1,
++        0,
++        0,
++        InputDevice.SOURCE_TOUCHSCREEN,
++        flags);
++  }
++
++  void send(MotionEvent m) {
++    try {
++      assertTrue(r.page.onTouchEvent(m));
++    } finally {
++      m.recycle();
++    }
++  }
++
++  void event(int action, float... xyz) {
++    step(4);
++    send(make(now(), action, 0, xyz));
++  }
++
++  float px() {
++    android.util.DisplayMetrics d = r.page.getResources().getDisplayMetrics();
++    return FullScreen.perMm(d.xdpi, d.densityDpi);
++  }
++
++  void pending() {
++    event(ACTION_DOWN, 24, 480, 110);
++    event(ACTION_POINTER_DOWN | (1 << 8), 24, 480, 110, 3, 220, 110);
++  }
++
++  @Test
++  public void indexTieAndChronology() {
++    playTouch(true);
++    for (boolean lead : new boolean[] {false, true})
++      for (boolean rev : new boolean[] {false, true}) {
++        pending();
++        float x = 480 + 15 * px(), y = 220 - 10 * px();
++        float histA = 480 + 2 * px(), histB = lead ? 220 : 220 - 2 * px();
++        step(5);
++        MotionEvent m =
++            rev
++                ? make(now(), ACTION_MOVE, 0, 3, histB, 110, 24, histA, 110)
++                : make(now(), ACTION_MOVE, 0, 24, histA, 110, 3, histB, 110);
++        step(8);
++        m.addBatch(now(), rev ? coords(3, y, 110, 24, x, 110) : coords(24, x, 110, 3, y, 110), 0);
++        assertEquals(1, m.getHistorySize());
++        send(m);
++        System.out.printf(
++            "older qualifies alone=%b reversed=%b steer=%.3f wire=%d%n",
++            lead, rev, a.drive.steering, (short) (r.output() >> 48));
++        assertEquals(.6, a.drive.steering, .001);
++        event(ACTION_CANCEL, 24, x, 110, 3, y, 110);
++      }
++  }
++
++  @Test
++  public void canceledPointerConsumesWheel() {
++    playTouch(true);
++    for (boolean jump : new boolean[] {false, true}) {
++      pending();
++      step(4);
++      send(
++          make(
++              now(),
++              ACTION_POINTER_UP | (1 << 8),
++              FLAG_CANCELED,
++              24,
++              480,
++              110,
++              3,
++              220 + (jump ? px() : 0),
++              110));
++      event(ACTION_MOVE, 24, 480 + 15 * px(), 110);
++      System.out.printf(
++          "canceled moves=%b survivor steering=%.3f buttons=%d%n",
++          jump, a.drive.steering, a.drive.buttons);
++      assertEquals(.6, a.drive.steering, .001);
++      assertEquals(0, a.drive.buttons);
++      event(ACTION_CANCEL, 24, 480, 110);
++    }
++  }
++
++  @Test
++  public void oldTimeFinalUp() {
++    for (boolean full : new boolean[] {false, true}) {
++      playTouch(full);
++      event(ACTION_DOWN, 10, 700, 290);
++      event(ACTION_MOVE, 10, 700, 150);
++      assertTrue(a.drive.gas > .9f);
++      send(make(now() - 1, ACTION_UP, 0, 10, 700, 150));
++      for (int i = 0; i < 20; i++) {
++        step(30);
++        r.page.draw(r.canvas);
++      }
++      System.out.printf("older final UP full=%b gas at 600ms=%.3f%n", full, a.drive.gas);
++      assertEquals(0, r.output() >>> 32 & 65535);
++      event(ACTION_CANCEL, 10, 700, 150);
++      assertEquals(0, r.output());
++      a.home();
++    }
++  }
++
++  @Test
++  public void skewedPointerUpWithLiveMotion() {
++    for (boolean full : new boolean[] {true, false}) {
++      a.drive.touch = false;
++      a.drive.lock = 170;
++      a.drive.deadZone = 0;
++      a.drive.posture = Drive.AUTO;
++      r.play(full);
++      step(10);
++      r.tilt(0);
++      event(ACTION_DOWN, 10, 700, 290);
++      event(ACTION_POINTER_DOWN | (1 << 8), 10, 700, 290, 4, 80, 290);
++      event(ACTION_MOVE, 10, 700, 230, 4, 80, 235);
++      step(4);
++      MotionEvent batch = make(now(), ACTION_MOVE, 0, 10, 700, 190, 4, 80, 220);
++      step(2);
++      batch.addBatch(now(), coords(10, 700, 155, 4, 80, 212), 0);
++      send(batch);
++      long moveTime = now();
++      step(6);
++      send(make(moveTime - 1, ACTION_POINTER_UP, 0, 10, 700, 155, 4, 80, 212));
++      float early = a.drive.gas;
++      event(ACTION_MOVE, 4, 80, 197);
++      event(ACTION_UP, 4, 80, 197);
++      for (int i = 0; i < 100; i++) {
++        step(10);
++        r.tilt(0);
++        a.frame(r.page);
++      }
++      System.out.printf(
++          "gyro full=%b afterPointerUp=%.3f gas1s=%.3f wireGas=%d brake=%.3f armed=%b%n",
++          full, early, a.drive.gas, (r.output() >>> 32) & 65535, a.drive.brake, a.motion.armed());
++      assertEquals(0, a.drive.brake, 0);
++      assertTrue(a.motion.armed());
++      assertEquals(0, early, 0);
++      assertEquals(early, a.drive.gas, 0);
++      assertEquals(Math.round(early * 65535), (r.output() >>> 32) & 65535);
++      a.home();
++    }
++  }
++}
+diff --git a/android/app/src/test/java/dev/apexrelay/ContactLifecycleTest.java b/android/app/src/test/java/dev/apexrelay/ContactLifecycleTest.java
+new file mode 100644
+index 0000000..d1dc82d
+--- /dev/null
++++ b/android/app/src/test/java/dev/apexrelay/ContactLifecycleTest.java
+@@ -0,0 +1,422 @@
++package dev.apexrelay;
++
++import static android.view.MotionEvent.*;
++import static org.junit.Assert.*;
++
++import android.view.MotionEvent;
++import android.view.ViewGroup;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.*;
++
++@RunWith(RobolectricTestRunner.class)
++@Config(
++    sdk = {34, 35},
++    qualifiers = "w800dp-h400dp-land-mdpi")
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class ContactLifecycleTest {
++  private final BoundaryTest b = new BoundaryTest();
++  private final MotionFaultTest r = b.r;
++  private MainActivity a;
++  private static final boolean[] BOTH = {false, true};
++  private static final int ADD = ACTION_POINTER_DOWN | (1 << 8),
++      REMOVE = ACTION_POINTER_UP | (1 << 8);
++
++  @Before
++  public void start() {
++    b.start();
++    a = b.a;
++  }
++
++  @After
++  public void stop() {
++    b.stop();
++  }
++
++  private void play(boolean full, boolean touch) {
++    a.drive.lock = 170;
++    a.drive.deadZone = 0;
++    a.drive.touch = touch;
++    r.play(full);
++    b.step(10);
++    if (!touch) r.tilt(0);
++    a.frame(r.page);
++    assertTrue(a.motion.armed());
++  }
++
++  private void pedals() {
++    b.event(ACTION_DOWN, 31, 700, 290);
++    b.event(ADD, 31, 700, 290, 0, 80, 290);
++    b.event(ACTION_MOVE, 0, 80, 155, 31, 700, 155);
++    assertEquals(0xffffffffL, (r.output() >>> 16) & 0xffffffffL);
++  }
++
++  private void stillNeutral() {
++    assertEquals(0, r.output());
++    // Tick the real scheduled heartbeat as well as explicit frame and sensor paths.
++    for (int i = 0; i < 24; i++) {
++      r.tick(10);
++      if (!a.drive.touch) r.tilt(0);
++      if (i % 6 == 0) r.page.draw(r.canvas);
++      assertTrue(a.motion.armed());
++      assertEquals(0, a.drive.pack());
++      assertEquals(0, r.output());
++    }
++  }
++
++  @Test
++  public void independentLiftsAndFlaggedCancels() {
++    int cases = 0;
++    for (boolean full : BOTH)
++      for (boolean touch : BOTH)
++        for (boolean gasFirst : BOTH)
++          for (boolean reversed : BOTH)
++            for (int delta = -1; delta <= 1; delta++)
++              for (boolean cancel : BOTH) {
++                play(full, touch);
++                pedals();
++                long stamp = b.now() + delta;
++                int action = gasFirst == reversed ? REMOVE : ACTION_POINTER_UP;
++                // In the early case obsolete coordinates would take the survivor off its pedal.
++                int y = delta < 0 ? 290 : 155;
++                float[] coords =
++                    reversed
++                        ? new float[] {0, 80, y, 31, 700, y}
++                        : new float[] {31, 700, y, 0, 80, y};
++                b.step(3);
++                b.send(b.make(stamp, action, cancel ? FLAG_CANCELED : 0, coords));
++                assertEquals(gasFirst ? 0 : 1, a.drive.gas, 0);
++                assertEquals(gasFirst ? 1 : 0, a.drive.brake, 0);
++                assertEquals(0, a.drive.buttons);
++                assertEquals(a.drive.pack(), r.output());
++                int id = gasFirst ? 0 : 31;
++                int x = gasFirst ? 80 : 700;
++                b.event(ACTION_MOVE, id, x, 155);
++                b.send(b.make(b.now() + delta, ACTION_UP, cancel ? FLAG_CANCELED : 0, id, x, 155));
++                stillNeutral();
++                a.home();
++                cases++;
++              }
++    assertEquals(96, cases);
++  }
++
++  @Test
++  public void finalUpDropsAllResidualOwnersAndSinglePedal() {
++    for (boolean full : BOTH)
++      for (boolean touch : BOTH)
++        for (boolean residual : BOTH)
++          for (int delta = -1; delta <= 1; delta++) {
++            play(full, touch);
++            if (residual) pedals();
++            else {
++              b.event(ACTION_DOWN, 0, 80, 290);
++              b.event(ACTION_MOVE, 0, 80, 155);
++            }
++            assertEquals(1, a.drive.brake, 0);
++            b.send(b.make(b.now() + delta, ACTION_UP, 0, 0, 80, 155));
++            stillNeutral();
++            a.home();
++          }
++  }
++
++  @Test
++  public void unrecognisedAndOldLiftsCannotReleaseReusedIds() {
++    for (boolean full : BOTH)
++      for (boolean touch : BOTH) {
++        play(full, touch);
++        pedals();
++        long first = b.now();
++        b.event(REMOVE, 31, 700, 155, 0, 80, 155);
++        assertEquals(0, a.drive.brake, 0);
++        b.event(ADD, 31, 700, 155, 0, 80, 290);
++        b.event(ACTION_MOVE, 31, 700, 155, 0, 80, 155);
++        long both = r.output();
++        assertEquals(0xffffffffL, (both >>> 16) & 0xffffffffL);
++        b.send(b.make(first, REMOVE, 0, 31, 700, 290, 0, 80, 290));
++        b.send(b.make(first, ACTION_UP, 0, 0, 80, 290));
++        b.event(ACTION_UP, 7, 700, 290);
++        b.event(ADD, 31, 700, 290, 0, 80, 290); // duplicate secondary begin
++        assertEquals(both, r.output());
++        b.event(ACTION_CANCEL, 31, 700, 155, 0, 80, 155);
++        assertEquals(0, r.output());
++        a.home();
++      }
++  }
++
++  @Test
++  public void watermarkSurvivesEarlyLiftAndObsoletePressOrMove() {
++    for (boolean full : BOTH)
++      for (boolean touch : BOTH) {
++        play(full, touch);
++        pedals();
++        long t = b.now(), down = b.down;
++        b.send(b.make(t - 2, REMOVE, 0, 31, 700, 290, 0, 80, 290));
++        long gas = r.output();
++        assertEquals(65535, (gas >>> 32) & 65535);
++        assertEquals(0, a.drive.brake, 0);
++        b.send(b.make(t - 1, ACTION_MOVE, 0, 31, 700, 290));
++        b.send(b.make(t - 1, ADD, 0, 31, 700, 290, 0, 80, 155));
++        b.send(b.make(t - 1, ACTION_DOWN, 0, 1, 80, 155));
++        assertEquals(gas, r.output());
++        b.down = down;
++        b.send(b.make(t, ACTION_UP, 0, 31, 700, 155));
++        stillNeutral();
++        a.home();
++      }
++  }
++
++  @Test
++  public void replacementStreamAndStaleCancel() {
++    for (boolean full : BOTH)
++      for (boolean touch : BOTH) {
++        play(full, touch);
++        pedals();
++        long old = b.down;
++        b.event(ACTION_DOWN, 31, 700, 290);
++        b.event(ACTION_MOVE, 31, 700, 155);
++        long current = b.down, gas = r.output();
++        assertEquals(65535, (gas >>> 32) & 65535);
++        assertEquals(0, a.drive.brake, 0);
++        b.down = old;
++        b.event(ACTION_UP, 31, 700, 155);
++        b.event(ACTION_MOVE, 31, 700, 290);
++        assertEquals(gas, r.output());
++        // A platform CANCEL may carry an unrelated down time. Fail closed.
++        b.send(b.make(old, ACTION_CANCEL, 0, 31, 700, 155));
++        b.down = current;
++        b.event(ACTION_MOVE, 31, 700, 155);
++        b.event(ACTION_UP, 31, 700, 155);
++        stillNeutral();
++        a.home();
++      }
++  }
++
++  @Test
++  public void earlyReleaseRetiresBarrierWithoutActivating() {
++    for (boolean full : BOTH)
++      for (boolean touch : BOTH) {
++        play(full, touch);
++        pedals();
++        long t = b.now(), retired = b.down;
++        if (touch) assertEquals(0, a.link.safeControls(System.nanoTime() + 181 * Link.MS));
++        else r.tick(181);
++        a.frame(r.page);
++        assertFalse(a.motion.armed());
++        b.send(b.make(t - 1, REMOVE, 0, 31, 700, 155, 0, 80, 155));
++        a.frame(r.page);
++        assertFalse(a.motion.armed());
++        assertEquals(MotionSource.Warning.RELEASE, a.motion.warning());
++        b.send(b.make(t - 1, ACTION_UP, 0, 31, 700, 155));
++        a.frame(r.page);
++        if (!touch) {
++          for (int i = 0; i < 3; i++) {
++            r.tick(10);
++            r.tilt(0);
++          }
++        }
++        assertTrue(a.motion.armed());
++        assertEquals(0, r.output());
++        r.tick(4);
++        b.event(ACTION_DOWN, 31, 700, 290);
++        b.event(ACTION_MOVE, 31, 700, 155);
++        long live = b.down, gas = r.output();
++        assertEquals(65535, (gas >>> 32) & 65535);
++        b.down = retired;
++        b.event(ACTION_UP, 31, 700, 155);
++        b.event(ADD, 31, 700, 155, 0, 80, 155);
++        assertEquals(gas, r.output());
++        b.down = live;
++        b.event(ACTION_UP, 31, 700, 155);
++        stillNeutral();
++        a.home();
++      }
++  }
++
++  @Test
++  public void earlyLiftNeverConfirmsDashboardActions() {
++    for (float[] pt : new float[][] {{760, 30}, {650, 30}, {400, 280}})
++      for (boolean single : BOTH) {
++        r.turn(false);
++        float initial = a.drive.steering;
++        if (single) {
++          b.event(ACTION_DOWN, 4, pt[0], pt[1]);
++          b.event(ACTION_MOVE, 4, pt[0], pt[1]);
++          b.send(b.make(b.now() - 1, ACTION_UP, 0, 4, pt[0], pt[1]));
++        } else {
++          b.event(ACTION_DOWN, 31, 700, 155);
++          b.event(ADD, 31, 700, 155, 4, pt[0], pt[1]);
++          b.event(ACTION_MOVE, 31, 700, 155, 4, pt[0], pt[1]);
++          b.send(b.make(b.now() - 1, REMOVE, 0, 31, 700, 290, 4, pt[0], pt[1]));
++          assertEquals(1, a.drive.gas, 0);
++          b.event(REMOVE, 31, 700, 290, 4, pt[0], pt[1]); // duplicate lift
++          assertEquals(1, a.drive.gas, 0);
++          b.event(ACTION_UP, 31, 700, 155);
++        }
++        assertTrue(a.playing);
++        assertFalse(a.panel);
++        assertSame(r.page, ((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0));
++        assertEquals(initial, a.drive.steering, 0);
++        assertEquals(0, a.drive.buttons);
++        a.home();
++      }
++  }
++
++  @Test
++  public void noEarlyTapOrExtensionOfRecognisedPulse() {
++    for (boolean touch : BOTH) {
++      play(true, touch);
++      b.event(ACTION_DOWN, 6, 700, 155);
++      b.event(ACTION_UP, 6, 700, 155);
++      long recognized = b.now();
++      assertEquals(2, r.output() & 15);
++      b.event(ACTION_DOWN, 6, 80, 200);
++      b.event(ADD, 6, 80, 200, 10, 90, 180);
++      b.event(ACTION_MOVE, 6, 80, 200, 10, 90, 180);
++      b.send(b.make(b.now() - 1, REMOVE, 0, 6, 80, 200, 10, 90, 180));
++      assertEquals(2, r.output() & 15);
++      b.send(b.make(b.now() - 1, ACTION_UP, 0, 6, 80, 200));
++      assertEquals(2, r.output() & 15);
++      b.step((int) (recognized + 89 - b.now()));
++      r.page.draw(r.canvas);
++      assertEquals(2, r.output() & 15);
++      b.step(1);
++      r.page.draw(r.canvas);
++      assertEquals(0, r.output());
++      b.event(ACTION_DOWN, 6, 80, 155);
++      b.event(ACTION_MOVE, 6, 80, 155);
++      b.send(b.make(b.now() - 1, ACTION_UP, 0, 6, 80, 155));
++      assertEquals(0, r.output());
++      a.home();
++    }
++  }
++
++  @Test
++  public void steeringLiftPreservesPedalAndNeverPromotesIt() {
++    for (boolean full : BOTH)
++      for (boolean cancelled : BOTH)
++        for (int delta = -1; delta <= 1; delta++) {
++          play(full, true);
++          b.event(ACTION_DOWN, 17, 400, 200);
++          b.event(ACTION_MOVE, 17, 455, 200);
++          b.event(ADD, 17, 455, 200, 3, 80, 290);
++          b.event(ACTION_MOVE, 3, 80, 155, 17, 455, 200);
++          assertTrue(a.drive.steering > 0);
++          b.send(
++              b.make(
++                  b.now() + delta,
++                  REMOVE,
++                  cancelled ? FLAG_CANCELED : 0,
++                  3,
++                  80,
++                  155,
++                  17,
++                  280,
++                  200));
++          assertEquals(0, a.drive.steering, 0);
++          assertEquals(1, a.drive.brake, 0);
++          b.event(ACTION_MOVE, 3, 650, 155);
++          assertEquals(0, a.drive.steering, 0);
++          assertEquals(1, a.drive.brake, 0);
++          b.event(ACTION_UP, 3, 650, 155);
++          stillNeutral();
++          a.home();
++        }
++  }
++
++  @Test
++  public void equalMillisecondTieUsesContactOrderOnlyWithinSample() {
++    play(true, true);
++    for (boolean reverse : BOTH)
++      for (boolean laterWins : BOTH)
++        for (int first : new int[] {0, 31}) {
++          int last = 31 - first;
++          b.event(ACTION_DOWN, first, 500, 180);
++          b.send(b.make(b.now(), ACTION_POINTER_DOWN, 0, last, 100, 180, first, 500, 180));
++          float p = b.px(), early = laterWins ? 500 : 500 + 2 * p;
++          float[] history =
++              reverse
++                  ? new float[] {last, 100 - 2 * p, 180, first, early, 180}
++                  : new float[] {first, early, 180, last, 100 - 2 * p, 180};
++          float[] current =
++              reverse
++                  ? new float[] {last, 100 - 10 * p, 180, first, 500 + 15 * p, 180}
++                  : new float[] {first, 500 + 15 * p, 180, last, 100 - 10 * p, 180};
++          b.step(5);
++          MotionEvent batch = b.make(b.now(), ACTION_MOVE, 0, history);
++          b.step(3);
++          batch.addBatch(b.now(), b.coords(current), 0);
++          assertEquals(1, batch.getHistorySize());
++          b.send(batch);
++          assertEquals(laterWins ? -.4 : .6, a.drive.steering, .001);
++          b.event(ACTION_MOVE, first, 500 + 15 * p, 40, last, 100 - 10 * p, 40);
++          assertEquals(laterWins ? -.4 : .6, a.drive.steering, .001);
++          assertEquals(1, laterWins ? a.drive.gas : a.drive.brake, 0);
++          b.event(ACTION_CANCEL, last, 100, 180, first, 500, 180);
++          assertEquals(0, r.output());
++        }
++  }
++
++  @Test
++  public void departingCancelAllowsSurvivorMovement() {
++    play(true, true);
++    b.pending();
++    float x = 480 + 15 * b.px();
++    b.step(4);
++    b.send(b.make(b.now(), ACTION_POINTER_UP, FLAG_CANCELED, 3, 100, 110, 24, x, 110));
++    assertEquals(.6, a.drive.steering, .001);
++    assertEquals(0, a.drive.buttons);
++    b.event(ADD, 24, x, 110, 3, 220, 110);
++    b.send(b.make(b.now(), REMOVE, FLAG_CANCELED, 24, 480 + 10 * b.px(), 110, 3, 160, 110));
++    assertEquals(.4, a.drive.steering, .001);
++    b.event(ACTION_CANCEL, 24, x, 110);
++    b.event(ACTION_DOWN, 24, 700, 290);
++    b.event(ADD, 24, 700, 290, 3, 220, 110);
++    b.send(b.make(b.now(), ACTION_POINTER_UP, FLAG_CANCELED, 3, 120, 110, 24, 700, 155));
++    assertEquals(1, a.drive.gas, 0);
++    assertEquals(0, a.drive.steering, 0);
++    b.event(ACTION_CANCEL, 24, 700, 155);
++    // If a genuine owner departs, an idle survivor stays pedal-only.
++    b.event(ACTION_DOWN, 24, 480, 110);
++    b.event(ACTION_MOVE, 24, x, 110);
++    b.event(ADD, 24, x, 110, 3, 220, 110);
++    b.send(b.make(b.now(), ACTION_POINTER_UP, FLAG_CANCELED, 24, x, 110, 3, 220, 110));
++    b.event(ACTION_MOVE, 3, 120, 110);
++    assertEquals(0, r.output());
++    b.event(ACTION_MOVE, 3, 120, 250);
++    assertEquals(1, a.drive.brake, 0);
++  }
++
++  @Test
++  public void focusRetiresGesturesWithReusedId() {
++    for (boolean full : BOTH)
++      for (boolean touch : BOTH) {
++        play(full, touch);
++        pedals();
++        long down = b.down;
++        r.activity.windowFocusChanged(false);
++        r.tick(5);
++        assertEquals(0, r.output());
++        r.activity.windowFocusChanged(true);
++        for (int i = 0; i < 4; i++) {
++          r.tick(10);
++          if (!touch) r.tilt(0);
++        }
++        assertTrue(a.motion.armed());
++        assertEquals(0, r.output());
++        b.event(ACTION_DOWN, 31, 700, 290);
++        b.event(ACTION_MOVE, 31, 700, 155);
++        long live = b.down, gas = r.output();
++        assertEquals(65535, (gas >>> 32) & 65535);
++        b.down = down;
++        b.send(b.make(down, ACTION_UP, 0, 31, 700, 155));
++        b.event(ACTION_UP, 31, 700, 155);
++        b.event(ACTION_MOVE, 31, 700, 290);
++        assertEquals(gas, r.output());
++        b.down = live;
++        b.event(ACTION_UP, 31, 700, 155);
++        stillNeutral();
++        a.home();
++      }
++  }
++}
+diff --git a/android/app/src/test/java/dev/apexrelay/ContactReuseTest.java b/android/app/src/test/java/dev/apexrelay/ContactReuseTest.java
+new file mode 100644
+index 0000000..ce8d59f
+--- /dev/null
++++ b/android/app/src/test/java/dev/apexrelay/ContactReuseTest.java
+@@ -0,0 +1,28 @@
++package dev.apexrelay;
++
++import static org.junit.Assert.*;
++
++import org.junit.Test;
++
++public class ContactReuseTest {
++  @Test
++  public void duplicateBeginDoesNotPinWheel() {
++    Drive d = new Drive();
++    d.touch = true;
++    SwipeControls s = new SwipeControls(d);
++    s.begin(5, true, 50, 20, 1);
++    s.move(5, 65, 20);
++    s.apply(2);
++    assertEquals(.6, d.steering, .001);
++    s.begin(5, true, 50, 20, 3);
++    s.begin(2, false, 40, 20, 4);
++    s.move(2, 30, 20);
++    s.apply(5);
++    assertEquals(-.4, d.steering, .001);
++    s.end(5, 400);
++    s.apply(401);
++    assertEquals(-.4, d.steering, .001);
++    s.cancel();
++    assertEquals(0, d.pack());
++  }
++}
+diff --git a/android/app/src/test/java/dev/apexrelay/DashboardTest.java b/android/app/src/test/java/dev/apexrelay/DashboardTest.java
+index e7f54b0..68db4d7 100644
+--- a/android/app/src/test/java/dev/apexrelay/DashboardTest.java
++++ b/android/app/src/test/java/dev/apexrelay/DashboardTest.java
+@@ -44,12 +44,24 @@ public class DashboardTest {
+   }
+ 
+   void capture(View view, int w, int h, String name) throws Exception {
++    capture(view, w, h, name, -1);
++  }
++
++  private void capture(View view, int w, int h, String name, int ageMs) throws Exception {
+     view.measure(
+         View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+         View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+     view.layout(0, 0, w, h);
+     Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+-    view.draw(new Canvas(b));
++    Canvas canvas = new Canvas(b);
++    if (ageMs >= 0) {
++      // Anchor this draw independently of any earlier PNG compression.
++      a.link.state =
++          new Link.State(System.nanoTime() - ageMs * Link.MS, 155, 1, 3, 6, "192.168.42.101");
++      assertEquals(ageMs == 0, a.link.state.live());
++    }
++    view.draw(canvas);
++    if (ageMs >= 0) assertEquals(ageMs == 0, a.link.state.live());
+     File folder = new File("build/screens");
+     folder.mkdirs();
+     try (FileOutputStream stream = new FileOutputStream(new File(folder, name + ".png"))) {
+@@ -65,10 +77,10 @@ public class DashboardTest {
+     a.drive.steering = .55f;
+     a.drive.gas = .78f;
+     a.drive.brake = .15f;
+-    a.link.state = new Link.State(System.nanoTime(), 155, 1, 3, 6, "192.168.42.101");
+-    capture(v, 1800, 800, "example");
++    capture(v, 1800, 800, "example", 0);
+     a.drive.touch = true;
+-    capture(v, 800, 400, "touch");
++    capture(v, 800, 400, "touch", 0);
++    capture(v, 800, 400, "touch-expired", 220);
+     a.settings();
+     assertTrue(((ViewGroup) a.findViewById(android.R.id.content)).getChildAt(0) instanceof Setup);
+     a.finishSetup();
+diff --git a/android/app/src/test/java/dev/apexrelay/MotionRecoveryTest.java b/android/app/src/test/java/dev/apexrelay/MotionRecoveryTest.java
+index 19d04de..0b607af 100644
+--- a/android/app/src/test/java/dev/apexrelay/MotionRecoveryTest.java
++++ b/android/app/src/test/java/dev/apexrelay/MotionRecoveryTest.java
+@@ -97,12 +97,9 @@ public class MotionRecoveryTest {
+       Bitmap b = Bitmap.createBitmap(800, 400, Bitmap.Config.ARGB_8888);
+       r.page.draw(new Canvas(b));
+       assertEquals(ConnectionWarning.RED, b.getPixel(400, full ? 200 : 210));
+-      File path = new File("build/screens");
+-      path.mkdirs();
+-      try (FileOutputStream out =
+-          new FileOutputStream(new File(path, full ? "motion-full.png" : "motion-dashboard.png"))) {
+-        assertTrue(b.compress(Bitmap.CompressFormat.PNG, 100, out));
+-      }
++      // Service the UI explicitly after drawing. Android time is driven only by
++      // the test looper. A real frame anchors the socket deadline on nanoTime.
++      a.frame(r.page);
+       samples(0, 2);
+       assertFalse(a.motion.armed());
+       samples(0, 1);
+@@ -120,6 +117,38 @@ public class MotionRecoveryTest {
+       finger(MotionEvent.ACTION_CANCEL, 160);
+       assertEquals(0, r.output());
+       a.home();
++      // The captured pixels are unchanged. Encode outside the live generation.
++      File path = new File("build/screens");
++      path.mkdirs();
++      try (FileOutputStream out =
++          new FileOutputStream(new File(path, full ? "motion-full.png" : "motion-dashboard.png"))) {
++        assertTrue(b.compress(Bitmap.CompressFormat.PNG, 100, out));
++      }
++    }
++  }
++
++  @Test
++  public void expiredUiOfferRejectsRecoveryEvenWithThreeFreshMeasurements() {
++    for (boolean full : new boolean[] {false, true}) {
++      r.turn(full);
++      r.tick(180);
++      a.frame(r.page);
++      assertFalse(a.motion.armed());
++      samples(0, 2);
++      r.tick(10);
++      // Model a crossed deadline at the offer, without consuming real time or
++      // changing either watchdog. No heartbeat intervenes before this sample.
++      org.robolectric.util.ReflectionHelpers.setField(a.motion, "uiUntil", System.nanoTime() - 1L);
++      r.tilt(0);
++      assertFalse(a.motion.armed());
++      assertEquals(0, r.output());
++      a.frame(r.page);
++      samples(0, 2);
++      assertFalse(a.motion.armed());
++      samples(0, 1);
++      assertTrue(a.motion.armed());
++      assertEquals(0, r.output());
++      a.home();
+     }
+   }
+ 
+diff --git a/android/app/src/test/java/dev/apexrelay/OutputTest.java b/android/app/src/test/java/dev/apexrelay/OutputTest.java
+index c013960..76f7be7 100644
+--- a/android/app/src/test/java/dev/apexrelay/OutputTest.java
++++ b/android/app/src/test/java/dev/apexrelay/OutputTest.java
+@@ -47,4 +47,17 @@ public class OutputTest {
+     link.close();
+     assertEquals(0, link.safeControls(START));
+   }
++
++  @Test
++  public void expiredIncomingDeadlineRejectsAnOtherwiseCurrentOffer() {
++    for (boolean staleUi : new boolean[] {false, true}) {
++      Link.Output out = new Link.Output(START);
++      long now = START + 10 * Link.MS;
++      assertTrue(out.active(now));
++      assertFalse(
++          out.offer(93, now, staleUi ? now : now + Link.EXPIRY, staleUi ? now + Link.EXPIRY : now));
++      assertEquals(0, out.read(now));
++      assertFalse(out.offer(93, now, now + Link.EXPIRY, now + Link.EXPIRY));
++    }
++  }
+ }
+diff --git a/android/app/src/test/java/dev/apexrelay/ReleaseSafetyTest.java b/android/app/src/test/java/dev/apexrelay/ReleaseSafetyTest.java
+new file mode 100644
+index 0000000..51e2498
+--- /dev/null
++++ b/android/app/src/test/java/dev/apexrelay/ReleaseSafetyTest.java
+@@ -0,0 +1,54 @@
++package dev.apexrelay;
++
++import static android.view.MotionEvent.*;
++import static org.junit.Assert.*;
++import android.view.MotionEvent;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.*;
++
++// Safety oracle. This deliberately fails on B2. Uses helpers from BoundaryTest only.
++// Gradle --tests dev.apexrelay.ReleaseSafetyTest selects these checks in isolation.
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk={34,35},qualifiers="w800dp-h400dp-land-mdpi")
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class ReleaseSafetyTest {
++  final BoundaryTest b=new BoundaryTest();
++  @Before public void start(){b.start();}
++  @After public void stop(){b.stop();}
++
++  private void assertRelease(boolean full,int offset){
++    MainActivity a=b.a;
++    MotionFaultTest r=b.r;
++    a.drive.lock=170;a.drive.deadZone=0;a.drive.posture=Drive.AUTO;
++    r.play(full);b.step(10);r.tilt(0);
++    b.event(ACTION_DOWN,10,700,290);
++    b.event(ACTION_POINTER_DOWN|(1<<8),10,700,290,4,80,290);
++    b.event(ACTION_MOVE,10,700,230,4,80,235);
++    b.step(4);
++    MotionEvent move=b.make(b.now(),ACTION_MOVE,0,10,700,190,4,80,220);
++    b.step(2);move.addBatch(b.now(),b.coords(10,700,155,4,80,212),0);b.send(move);
++    long stamp=b.now();
++    assertEquals(65535,(r.output()>>>32)&65535);
++    float brake=a.drive.brake;
++    assertTrue(brake>0);
++    b.step(6);
++    b.send(b.make(stamp+offset,ACTION_POINTER_UP,0,10,700,155,4,80,212));
++    long onLift=(r.output()>>>32)&65535;
++    assertEquals(brake,a.drive.brake,.001f);
++    b.event(ACTION_MOVE,4,80,197);
++    b.event(ACTION_UP,4,80,197);
++    for(int i=0;i<100;i++){b.step(10);r.tilt(0);a.frame(r.page);}
++    assertTrue(a.motion.armed());
++    assertEquals("gas remained after both contacts ended",0,(r.output()>>>32)&65535);
++    assertEquals("gas remained on pointer lift",0,onLift);
++    assertEquals("brake or shift remained",0,r.output()&0xffffffffL);
++  }
++  @Test public void fullEarlier(){assertRelease(true,-1);}
++  @Test public void dashboardEarlier(){assertRelease(false,-1);}
++  @Test public void fullEqual(){assertRelease(true,0);}
++  @Test public void dashboardEqual(){assertRelease(false,0);}
++  @Test public void fullLater(){assertRelease(true,1);}
++  @Test public void dashboardLater(){assertRelease(false,1);}
++}
+diff --git a/android/app/src/test/java/dev/apexrelay/WireReleaseTest.java b/android/app/src/test/java/dev/apexrelay/WireReleaseTest.java
+new file mode 100644
+index 0000000..d997639
+--- /dev/null
++++ b/android/app/src/test/java/dev/apexrelay/WireReleaseTest.java
+@@ -0,0 +1,130 @@
++package dev.apexrelay;
++
++import static android.view.MotionEvent.*;
++import static org.junit.Assert.*;
++
++import android.view.MotionEvent;
++import java.net.*;
++import java.nio.ByteBuffer;
++import org.junit.*;
++import org.junit.runner.RunWith;
++import org.robolectric.RobolectricTestRunner;
++import org.robolectric.annotation.*;
++
++// Run on loopback without other users of UDP 40193. Assert packet validity.
++// Require zero after both releases. A previously sampled packet can still be in flight.
++@RunWith(RobolectricTestRunner.class)
++@Config(sdk = 35, qualifiers = "w800dp-h400dp-land-mdpi")
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++public class WireReleaseTest {
++  @Test
++  public void ordinaryUp() throws Exception {
++    streamAfterRelease(false);
++  }
++
++  @Test
++  public void earlierUp() throws Exception {
++    streamAfterRelease(true);
++  }
++
++  private void streamAfterRelease(boolean skew) throws Exception {
++    BoundaryTest b = new BoundaryTest();
++    b.start();
++    MotionFaultTest r = b.r;
++    MainActivity a = r.a;
++    a.link.close();
++    InetAddress pc = InetAddress.getByName("127.0.0.1"), phone = InetAddress.getByName("127.0.0.2");
++    Link.Codec verifier = new Link.Codec("123456");
++    try (DatagramSocket peer = new DatagramSocket(Link.PORT, pc)) {
++      peer.setSoTimeout(2000);
++      ByteBuffer buf = ByteBuffer.allocate(40);
++      DatagramPacket pkt = new DatagramPacket(buf.array(), 40);
++      a.link = new Link("123456", pc, phone);
++      a.drive.lock = 170;
++      a.drive.deadZone = 0;
++      a.drive.posture = Drive.AUTO;
++      r.play(true);
++      // Warm native graphics, time and MotionEvent paths before measuring on the JVM.
++      b.step(10);
++      r.tilt(0);
++      b.event(ACTION_DOWN, 10, 700, 290);
++      b.event(ACTION_MOVE, 10, 700, 155);
++      b.event(ACTION_CANCEL, 10, 700, 155);
++      a.home();
++      r.play(true);
++      verifier.write(buf, 'B', 234, 0, 0);
++      assertTrue(verifier.verify(buf.array()));
++      Thread udp = new Thread(a.link);
++      udp.start();
++      try {
++        peer.receive(pkt);
++        assertTrue(verifier.verify(pkt.getData()));
++        assertEquals('H', buf.get(3));
++        a.frame(r.page);
++        b.step(10);
++        r.tilt(0);
++        b.event(ACTION_DOWN, 10, 700, 290);
++        b.event(ACTION_POINTER_DOWN | (1 << 8), 10, 700, 290, 4, 80, 290);
++        b.event(ACTION_MOVE, 10, 700, 230, 4, 80, 235);
++        b.step(4);
++        MotionEvent batch = b.make(b.now(), ACTION_MOVE, 0, 10, 700, 190, 4, 80, 220);
++        b.step(2);
++        batch.addBatch(b.now(), b.coords(10, 700, 155, 4, 80, 212), 0);
++        b.send(batch);
++        long move = b.now();
++        verifier.write(buf, 'B', 234, 0, 0);
++        peer.send(pkt);
++        int full = 0, zero = 0, firstNeutral = 0;
++        for (int i = 1; i <= 41; i++) {
++          peer.receive(pkt);
++          assertTrue(verifier.verify(buf.array()));
++          assertEquals('I', buf.get(3));
++          assertEquals(234, buf.getLong(4));
++          assertEquals(i, buf.getInt(12));
++          int gas = Short.toUnsignedInt(buf.getShort(18));
++          if (i == 1) {
++            assertEquals(65535, gas);
++            b.step(6);
++            b.send(b.make(move + (skew ? -1 : 1), ACTION_POINTER_UP, 0, 10, 700, 155, 4, 80, 212));
++            b.event(ACTION_MOVE, 4, 80, 197);
++            b.event(ACTION_UP, 4, 80, 197);
++          }
++          if (i > 1
++              && gas == 0
++              && buf.getShort(20) == 0
++              && buf.getShort(22) == 0
++              && firstNeutral == 0) firstNeutral = i;
++          if (firstNeutral != 0) {
++            assertEquals("throttle reappeared at " + i, 0, gas);
++            assertEquals("brake reappeared at " + i, 0, buf.getShort(20));
++            assertEquals("button reappeared at " + i, 0, buf.getShort(22));
++          }
++          if (i >= 12) {
++            if (gas == 65535) full++;
++            else if (gas == 0) zero++;
++            else fail("partial gas");
++            assertEquals(0, buf.getShort(20));
++            assertEquals(0, buf.getShort(22));
++          }
++          b.step(10);
++          r.tilt(0);
++          a.frame(r.page);
++          assertTrue("disarmed at seq=" + i + " " + a.motion.warning(), a.motion.armed());
++          verifier.write(buf, 'F', 234, i, ((long) i << 32) | 0x00010000L);
++          peer.send(pkt);
++        }
++        System.out.printf(
++            "UP offset=%+dms, signed input seq 12-41 fullGas=%d zeroGas=%d%n",
++            skew ? -1 : 1, full, zero);
++        System.out.println("First fully neutral sequence after release: " + firstNeutral);
++        assertEquals("nonzero gas after release", 30, zero);
++        assertTrue(firstNeutral >= 2 && firstNeutral <= 12);
++      } finally {
++        a.link.close();
++        udp.join(1500);
++      }
++    } finally {
++      b.stop();
++    }
++  }
++}

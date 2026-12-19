@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.apexrelay.BoundaryTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2026-12-18T17:25:04" hostname="8c768e2c85c8" time="37.093">
+  <properties/>
+  <testcase name="indexTieAndChronology[34]" classname="dev.apexrelay.BoundaryTest" time="17.057"/>
+  <testcase name="indexTieAndChronology" classname="dev.apexrelay.BoundaryTest" time="10.234"/>
+  <testcase name="skewedPointerUpWithLiveMotion[34]" classname="dev.apexrelay.BoundaryTest" time="0.9"/>
+  <testcase name="skewedPointerUpWithLiveMotion" classname="dev.apexrelay.BoundaryTest" time="1.097"/>
+  <testcase name="noDrawTap[34]" classname="dev.apexrelay.BoundaryTest" time="0.467"/>
+  <testcase name="noDrawTap" classname="dev.apexrelay.BoundaryTest" time="0.493"/>
+  <testcase name="skewedStartup[34]" classname="dev.apexrelay.BoundaryTest" time="0.41"/>
+  <testcase name="skewedStartup" classname="dev.apexrelay.BoundaryTest" time="0.34"/>
+  <testcase name="crossedClocks[34]" classname="dev.apexrelay.BoundaryTest" time="0.603"/>
+  <testcase name="crossedClocks" classname="dev.apexrelay.BoundaryTest" time="0.607"/>
+  <testcase name="canceledPointerConsumesWheel[34]" classname="dev.apexrelay.BoundaryTest" time="0.408"/>
+  <testcase name="canceledPointerConsumesWheel" classname="dev.apexrelay.BoundaryTest" time="0.186"/>
+  <testcase name="skewedRawStreams[34]" classname="dev.apexrelay.BoundaryTest" time="0.319"/>
+  <testcase name="skewedRawStreams" classname="dev.apexrelay.BoundaryTest" time="0.477"/>
+  <testcase name="oldTimeFinalUp[34]" classname="dev.apexrelay.BoundaryTest" time="0.728"/>
+  <testcase name="oldTimeFinalUp" classname="dev.apexrelay.BoundaryTest" time="1.103"/>
+  <testcase name="rawEqualTimesCanCountTwoSensorTypesOnlyOnce[34]" classname="dev.apexrelay.BoundaryTest" time="0.303"/>
+  <testcase name="rawEqualTimesCanCountTwoSensorTypesOnlyOnce" classname="dev.apexrelay.BoundaryTest" time="0.585"/>
+  <testcase name="queuedTapCanReassertAfterDraw[34]" classname="dev.apexrelay.BoundaryTest" time="0.308"/>
+  <testcase name="queuedTapCanReassertAfterDraw" classname="dev.apexrelay.BoundaryTest" time="0.426"/>
+  <system-out><![CDATA[older qualifies alone=false reversed=false steer=0.600 wire=19660
+older qualifies alone=false reversed=true steer=-0.400 wire=-13107
+older qualifies alone=true reversed=false steer=0.600 wire=19660
+older qualifies alone=true reversed=true steer=0.600 wire=19660
+older qualifies alone=false reversed=false steer=0.600 wire=19660
+older qualifies alone=false reversed=true steer=-0.400 wire=-13107
+older qualifies alone=true reversed=false steer=0.600 wire=19660
+older qualifies alone=true reversed=true steer=0.600 wire=19660
+gyro full=true afterPointerUp=1.000 gas1s=1.000 wireGas=65535 brake=0.000 armed=true
+gyro full=false afterPointerUp=1.000 gas1s=1.000 wireGas=65535 brake=0.000 armed=true
+gyro full=true afterPointerUp=1.000 gas1s=1.000 wireGas=65535 brake=0.000 armed=true
+gyro full=false afterPointerUp=1.000 gas1s=1.000 wireGas=65535 brake=0.000 armed=true
+after 3 samples UI overdue 46.0 ms, Android age 31.0 ms, armed=false
+after 3 samples UI overdue 45.8 ms, Android age 31.0 ms, armed=false
+canceled moves=false survivor steering=0.600 buttons=0
+canceled moves=true survivor steering=0.000 buttons=0
+canceled moves=false survivor steering=0.600 buttons=0
+canceled moves=true survivor steering=0.000 buttons=0
+gyro first=false armed=true wire=10922 warning=null
+gyro first=true armed=false wire=0 warning=ALIGN
+gyro first=false armed=true wire=10922 warning=null
+gyro first=true armed=false wire=0 warning=ALIGN
+older final UP full=false gas at 600ms=1.000
+older final UP full=true gas at 600ms=1.000
+older final UP full=false gas at 600ms=1.000
+older final UP full=true gas at 600ms=1.000
+]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>

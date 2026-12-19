@@ -1,0 +1,6 @@
+invalidate safe=0 at 2.86 ms
+received valid input seq=1 bits=0000ffff00000002 at 15.21 ms
+received valid input seq=2 bits=0000000000000000 at 25.83 ms
+expiry safe=0 at 182.26 ms
+received valid input seq=1 bits=0000ffff00000002 at 194.62 ms
+received valid input seq=2 bits=0000000000000000 at 204.91 ms

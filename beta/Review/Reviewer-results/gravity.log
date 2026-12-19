@@ -1,0 +1,18 @@
+ref/ApexRelay
+gyro first, accel age 0 ms, accepted 100/100
+gyro first, accel age 1 ms, accepted 100/100
+gyro first, accel age 2 ms, accepted 100/100
+gyro first, accel age 5 ms, accepted 100/100
+gyro first, accel age 9 ms, accepted 100/100
+b1
+gyro first, accel age 0 ms, accepted 100/100
+gyro first, accel age 1 ms, accepted 0/100
+gyro first, accel age 2 ms, accepted 0/100
+gyro first, accel age 5 ms, accepted 0/100
+gyro first, accel age 9 ms, accepted 0/100
+b2
+gyro first, accel age 0 ms, accepted 100/100
+gyro first, accel age 1 ms, accepted 0/100
+gyro first, accel age 2 ms, accepted 0/100
+gyro first, accel age 5 ms, accepted 0/100
+gyro first, accel age 9 ms, accepted 0/100

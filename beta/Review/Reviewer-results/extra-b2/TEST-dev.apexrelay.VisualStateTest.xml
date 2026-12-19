@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.apexrelay.VisualStateTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-18T17:25:41" hostname="8c768e2c85c8" time="0.452">
+  <properties/>
+  <testcase name="twoKnownAges" classname="dev.apexrelay.VisualStateTest" time="0.452"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>

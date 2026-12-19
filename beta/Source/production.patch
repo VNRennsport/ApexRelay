@@ -1,0 +1,291 @@
+diff --git a/android/app/src/main/java/dev/apexrelay/Dashboard.java b/android/app/src/main/java/dev/apexrelay/Dashboard.java
+index a56e8d9..b12adaf 100644
+--- a/android/app/src/main/java/dev/apexrelay/Dashboard.java
++++ b/android/app/src/main/java/dev/apexrelay/Dashboard.java
+@@ -451,7 +451,8 @@ final class Dashboard extends View {
+   @Override
+   public boolean onTouchEvent(MotionEvent e) {
+     if (host.panel || !host.playing || d.full || scale <= 0) return false;
+-    if (!host.motion.accepts(e)) return true;
++    MotionSource.Touch decision = host.motion.classify(e);
++    if (decision == MotionSource.Touch.IGNORE) return true;
+     int a = e.getActionMasked();
+     if (a == MotionEvent.ACTION_CANCEL) {
+       releaseAll();
+@@ -459,6 +460,17 @@ final class Dashboard extends View {
+       return true;
+     }
+     int i = e.getActionIndex(), id = e.getPointerId(i);
++    if (decision == MotionSource.Touch.RELEASE_ONLY) {
++      if (a == MotionEvent.ACTION_UP) releaseOwners();
++      else {
++        if (pendingId == id) pendingId = -1;
++        release(owners.get(id));
++        owners.delete(id);
++      }
++      host.publish();
++      invalidate();
++      return true;
++    }
+     int commit = 0;
+     if (a == MotionEvent.ACTION_DOWN) releaseOwners();
+     if (pendingId != -1 && !inside(e)) pendingId = -1;
+@@ -481,7 +493,10 @@ final class Dashboard extends View {
+       }
+       release(owners.get(id));
+       owners.delete(id);
+-      if (a == MotionEvent.ACTION_UP && !cancelled) performClick();
++      if (a == MotionEvent.ACTION_UP) {
++        releaseOwners(); // No surviving owner is legal on a final lift.
++        if (!cancelled) performClick();
++      }
+     }
+     // Navigation neutralizes and detaches the drive. Never republish from this event afterwards.
+     if (commit == SETTINGS) {
+diff --git a/android/app/src/main/java/dev/apexrelay/FullScreen.java b/android/app/src/main/java/dev/apexrelay/FullScreen.java
+index 1990720..10e21d5 100644
+--- a/android/app/src/main/java/dev/apexrelay/FullScreen.java
++++ b/android/app/src/main/java/dev/apexrelay/FullScreen.java
+@@ -16,6 +16,7 @@ final class FullScreen extends View {
+   private final Paint fill = new Paint();
+   private final ConnectionWarning warning;
+   private float xPixels, yPixels;
++  private final int[] indices = new int[32];
+ 
+   FullScreen(MainActivity host) {
+     super(host);
+@@ -44,8 +45,28 @@ final class FullScreen extends View {
+     releaseAll();
+   }
+ 
+-  private void move(MotionEvent e, int history) {
++  // Keep samples chronological. Within one sample only, let the first contact
++  // that actually qualifies win, independent of the event's pointer indices.
++  private int orderPointers(MotionEvent e, int cancelledIndex) {
++    int count = 0;
+     for (int i = 0; i < e.getPointerCount(); i++) {
++      if (i == cancelledIndex) continue;
++      int k = count++;
++      if (d.touch && k > 0) {
++        long order = input.order(e.getPointerId(i));
++        while (k > 0 && input.order(e.getPointerId(indices[k - 1])) > order) {
++          indices[k] = indices[k - 1];
++          k--;
++        }
++      }
++      indices[k] = i;
++    }
++    return count;
++  }
++
++  private void move(MotionEvent e, int history, int count) {
++    for (int k = 0; k < count; k++) {
++      int i = indices[k];
+       float x = history < 0 ? e.getX(i) : e.getHistoricalX(i, history);
+       float y = history < 0 ? e.getY(i) : e.getHistoricalY(i, history);
+       input.move(e.getPointerId(i), x / xPixels, y / yPixels);
+@@ -55,12 +76,24 @@ final class FullScreen extends View {
+   @Override
+   public boolean onTouchEvent(MotionEvent e) {
+     if (host.panel || !host.playing || !d.full) return false;
+-    if (!host.motion.accepts(e)) return true;
++    MotionSource.Touch decision = host.motion.classify(e);
++    if (decision == MotionSource.Touch.IGNORE) return true;
+     int a = e.getActionMasked(), i = e.getActionIndex();
+     if (a == MotionEvent.ACTION_CANCEL) {
+       releaseAll();
+       return true;
+     }
++    if (decision == MotionSource.Touch.RELEASE_ONLY) {
++      if (a == MotionEvent.ACTION_UP) input.releaseFingers();
++      else input.release(e.getPointerId(i));
++      // Keep only already recognised, still live pulses. Never rewind tap time.
++      int held = d.buttons;
++      input.apply(SystemClock.uptimeMillis());
++      d.buttons &= held;
++      host.publish();
++      invalidate();
++      return true;
++    }
+     if (a == MotionEvent.ACTION_DOWN) input.releaseFingers();
+     if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
+       input.begin(
+@@ -70,15 +103,19 @@ final class FullScreen extends View {
+           e.getY(i) / yPixels,
+           e.getEventTime());
+     }
+-    for (int h = 0; h < e.getHistorySize(); h++) move(e, h);
+-    move(e, -1);
+-    if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP) {
+-      if (MotionSource.cancelledPointer(e)) {
++    boolean lift = a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_POINTER_UP;
++    boolean cancelled = lift && MotionSource.cancelledPointer(e);
++    int count = orderPointers(e, cancelled ? i : -1);
++    for (int h = 0; h < e.getHistorySize(); h++) move(e, h, count);
++    move(e, -1, count);
++    if (lift) {
++      if (cancelled) {
+         input.release(e.getPointerId(i));
+       } else {
+         input.end(e.getPointerId(i), e.getEventTime());
+         if (a == MotionEvent.ACTION_UP) performClick();
+       }
++      if (a == MotionEvent.ACTION_UP) input.releaseFingers();
+     }
+     input.apply(e.getEventTime());
+     host.publish();
+diff --git a/android/app/src/main/java/dev/apexrelay/MotionSource.java b/android/app/src/main/java/dev/apexrelay/MotionSource.java
+index bad2afb..b836107 100644
+--- a/android/app/src/main/java/dev/apexrelay/MotionSource.java
++++ b/android/app/src/main/java/dev/apexrelay/MotionSource.java
+@@ -25,7 +25,10 @@ final class MotionSource implements SensorEventListener {
+   // socket's nanoTime domain. Publishing a frame never re-dates a motion sample.
+   private long usableAt, motionUntil, uiAt, uiUntil;
+   private Link.Output output;
+-  private boolean contact;
++  // ID bits identify the contacts still down in this registration and gesture.
++  // A pointer ID can be reused before the gesture itself ends.
++  private int contacts;
++  private final long[] began = new long[32];
+   private long contactDown, lastTouch;
+   private long rejectDownBefore, recoverAfter, firstNeutral, lastNeutral;
+   private int neutralCount;
+@@ -97,7 +100,7 @@ final class MotionSource implements SensorEventListener {
+     check(now);
+     if (phase == Phase.RESTART) return Warning.RESTART;
+     if (phase == Phase.LOST) {
+-      if (contact || drive.touch) return Warning.RELEASE;
++      if (contacts != 0 || drive.touch) return Warning.RELEASE;
+       return now - recoverAfter >= 2000 * Link.MS ? Warning.HELP : Warning.ALIGN;
+     }
+     if (phase == Phase.WAITING && now - startedAt >= 800 * Link.MS) return Warning.MISSING;
+@@ -120,7 +123,7 @@ final class MotionSource implements SensorEventListener {
+     check(now);
+     uiAt = now;
+     uiUntil = System.nanoTime() + Link.EXPIRY;
+-    if (phase == Phase.LOST && drive.touch && !contact) rearm();
++    if (phase == Phase.LOST && drive.touch && contacts == 0) rearm();
+     publish();
+   }
+ 
+@@ -140,33 +143,51 @@ final class MotionSource implements SensorEventListener {
+         && (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0;
+   }
+ 
+-  // During a fault observe only the lifetime of the contact stream. No hit tests,
+-  // gear taps or pedal updates until its final UP/CANCEL and a fresh gesture.
+-  boolean accepts(MotionEvent event) {
+-    if (host.motion != this || !host.playing || (!running() && startedAt != 0)) return false;
++  enum Touch {
++    IGNORE,
++    RELEASE_ONLY,
++    PROCESS
++  }
++
++  // Resampling can put the last MOVE slightly ahead of a real lift. Accept only
++  // retirement in that case, never its coordinates, tap, or navigation intent.
++  Touch classify(MotionEvent event) {
++    if (host.motion != this || !host.playing || (!running() && startedAt != 0)) return Touch.IGNORE;
+     check(SystemClock.elapsedRealtimeNanos());
+     int action = event.getActionMasked();
+-    long down = event.getDownTime();
+-    // Contact tracking belongs to this registration. A reused pointer ID alone
+-    // cannot identify a gesture. CANCEL may be synthesized with a new down time.
++    long down = event.getDownTime(), time = event.getEventTime();
++    boolean earlier = time < lastTouch;
+     if (action == MotionEvent.ACTION_CANCEL) {
+-      contact = false;
++      // The platform may synthesize cancellation with a different down time.
++      contacts = 0;
+     } else {
+-      if (down < rejectDownBefore || event.getEventTime() < lastTouch) return false;
++      boolean lift = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP;
++      if (down < rejectDownBefore || (earlier && !lift)) return Touch.IGNORE;
++      int id = event.getPointerId(event.getActionIndex());
++      int bit = 1 << id;
+       if (action == MotionEvent.ACTION_DOWN) {
+         contactDown = down;
+-        contact = true;
+-      } else if (!contact || down != contactDown) {
+-        return false;
++        contacts = bit;
++        began[id] = time;
++      } else {
++        if (contacts == 0 || down != contactDown) return Touch.IGNORE;
++        if (action == MotionEvent.ACTION_POINTER_DOWN) {
++          if ((contacts & bit) != 0) return Touch.IGNORE;
++          contacts |= bit;
++          began[id] = time;
++        } else if (lift) {
++          if ((contacts & bit) == 0 || time < began[id]) return Touch.IGNORE;
++          contacts = action == MotionEvent.ACTION_UP ? 0 : contacts & ~bit;
++        }
+       }
+-      lastTouch = event.getEventTime();
+-      if (action == MotionEvent.ACTION_UP) contact = false;
++      if (!earlier) lastTouch = time;
+     }
++    // During inhibition only track contact lifetime for the release barrier.
+     if (phase == Phase.LOST || phase == Phase.RESTART) {
+       neutralCount = 0;
+-      return false;
++      return Touch.IGNORE;
+     }
+-    return true;
++    return earlier && action != MotionEvent.ACTION_CANCEL ? Touch.RELEASE_ONLY : Touch.PROCESS;
+   }
+ 
+   private void inhibit() {
+@@ -334,7 +355,7 @@ final class MotionSource implements SensorEventListener {
+       float pose = drive.fixedPose(x, y, z, rotation);
+       // A working preferred sensor may be off-centre. Keep it selected.
+       if (Float.isFinite(pose)) received = true;
+-      if (contact || !drive.nearCentre(pose)) {
++      if (contacts != 0 || !drive.nearCentre(pose)) {
+         neutralCount = 0;
+         return;
+       }
+@@ -353,7 +374,7 @@ final class MotionSource implements SensorEventListener {
+         // A gesture begun before the first usable pose cannot start the car.
+         float steering = drive.steering;
+         host.clearControls();
+-        if (contact) {
++        if (contacts != 0) {
+           phase = Phase.LOST;
+           recoverAfter = time;
+         } else {
+diff --git a/android/app/src/main/java/dev/apexrelay/SwipeControls.java b/android/app/src/main/java/dev/apexrelay/SwipeControls.java
+index 7360629..f3d6c36 100644
+--- a/android/app/src/main/java/dev/apexrelay/SwipeControls.java
++++ b/android/app/src/main/java/dev/apexrelay/SwipeControls.java
+@@ -11,12 +11,13 @@ final class SwipeControls {
+     int mode;
+     boolean held, right, moved;
+     float x, y, amount;
+-    long down;
++    long down, order;
+   }
+ 
+   private final Drive d;
+   private final Finger[] fingers = new Finger[32];
+   private Finger wheel;
++  private long sequence;
+   private final long[] releaseAt = new long[2];
+ 
+   SwipeControls(Drive d) {
+@@ -24,8 +25,15 @@ final class SwipeControls {
+     for (int i = 0; i < fingers.length; i++) fingers[i] = new Finger();
+   }
+ 
++  long order(int id) {
++    return fingers[id].order;
++  }
++
+   void begin(int id, boolean right, float x, float y, long time) {
+     Finger f = fingers[id];
++    // Defend the state machine even if an owner is reinitialised without its UP.
++    if (wheel == f) wheel = null;
++    f.order = ++sequence;
+     f.held = true;
+     f.moved = false;
+     f.right = right;

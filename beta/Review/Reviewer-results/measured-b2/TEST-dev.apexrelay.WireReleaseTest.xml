@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.apexrelay.WireReleaseTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-18T17:28:08" hostname="8c768e2c85c8" time="10.938">
+  <properties/>
+  <testcase name="ordinaryUp" classname="dev.apexrelay.WireReleaseTest" time="9.961"/>
+  <testcase name="earlierUp" classname="dev.apexrelay.WireReleaseTest" time="0.977"/>
+  <system-out><![CDATA[UP offset=+1ms, signed input seq 12-41 fullGas=0 zeroGas=30
+UP offset=-1ms, signed input seq 12-41 fullGas=30 zeroGas=0
+]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>

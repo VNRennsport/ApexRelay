@@ -1,0 +1,29 @@
+* 34f8b8a (HEAD -> b21-release-safety, tag: b21-checkpoint) AR-07 / IR-04 and AR-08 | isolate PNG encoding, force expired offer and control age on every Dashboard capture
+* 9c9478d IR-05 | adversarial touch matrix across layouts, steering modes, API 34/35 and motion generations
+* 9ab85ba AR-02, AR-03 / IR-01, IR-02 | exclude cancelled motion, resolve sample ties in begin order and unpin reused IDs
+* 82d00a0 AR-01 | admit matching lifts as retirement only, preserve the watermark and clear final owners
+* 4291c84 B2.1 tests | retain the 12 release assertions and require cancellation, tie, reuse and signed neutrality
+* 606cb56 (tag: b2-checkpoint, origin/b2-touch, origin/HEAD, b2-touch) B2 | check per-pointer cancellation on Android 13 and newer, retain whole-gesture cancel on all SDKs
+* c81a427 B2 | drop abandoned owners on replacement DOWN, keep issued pulses and cover inset, gain and recovery boundaries
+*   81304d9 Retain B1.1 command-path tests and replay tooling, without diagnostic APK instrumentation
+|\  
+| * 49cc2a5 (tag: b1.1-investigation) B1.1 F7 record cross-version haptic replay, loopback timing and command assertions only
+* | 9faae5a T2 / P4 and T1 | separate hit tests, match releases and bind gesture lifetime to the active input stream
+* | 3caf3ef T1 / R2 | reserve one touch wheel, preserve pedal candidates and release cancelled IDs without taps
+* | ad395ff B2 verification | reproduce R2, P4 and cancelled touch behaviour against B1
+|/  
+| * 83239c4 (tag: b12-A) B1.2 A | isolate F7 timing capture, local export and disconnected replay
+| | * 40aeacd (tag: b12-B) B1.2 B | isolate F7 timing capture, local export and disconnected replay
+| |/  
+|/|   
+* | bf351b5 (tag: b1-checkpoint) B1 verification run recovery on Android 14 and 15 including brief gaps and startup grips
+* | 27c5bd2 B1 verification M1/M2 check authenticated neutral frames with feedback live
+* | 892465f B1 verification M3/M4 reject unprojectable raw anchors and distinguish off-centre from silent fusion
+* | ceb5f2f B1.5 M1–M5 surface motion-specific warnings and exercise recovery on both layouts
+* | faf48ab B1.4 M1–M5 require released contacts and observed neutral on the retained plane, latch uncertain branches
+* | c775402 B1.3 M1–M4 expire motion independently of UI pulse and invalidate retired listeners
+* | d81ba8c B1.2 M2 transfer packed controls and both monotonic deadlines atomically
+* | 7ca58ca B1.1 M1/M3 accept only usable ordered measurements and preserve healthy math
+* | fcee28a (tag: b0-verified) B0 freeze original response, owner reference and ten failing motion assertions
+|/  
+* b784c75 (tag: supplied-040) Exact supplied Apex Relay 0.4.0 (76 entries)

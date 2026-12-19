@@ -1,0 +1,13 @@
+ .../app/src/main/java/dev/apexrelay/Dashboard.java |  19 +-
+ .../src/main/java/dev/apexrelay/FullScreen.java    |  49 ++-
+ .../src/main/java/dev/apexrelay/MotionSource.java  |  63 ++-
+ .../src/main/java/dev/apexrelay/SwipeControls.java |  10 +-
+ .../src/test/java/dev/apexrelay/BoundaryTest.java  | 225 +++++++++++
+ .../java/dev/apexrelay/ContactLifecycleTest.java   | 422 +++++++++++++++++++++
+ .../test/java/dev/apexrelay/ContactReuseTest.java  |  28 ++
+ .../src/test/java/dev/apexrelay/DashboardTest.java |  20 +-
+ .../java/dev/apexrelay/MotionRecoveryTest.java     |  41 +-
+ .../src/test/java/dev/apexrelay/OutputTest.java    |  13 +
+ .../test/java/dev/apexrelay/ReleaseSafetyTest.java |  54 +++
+ .../test/java/dev/apexrelay/WireReleaseTest.java   | 130 +++++++
+ 12 files changed, 1034 insertions(+), 40 deletions(-)

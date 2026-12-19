@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.apexrelay.ReleaseSafetyTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-18T17:33:10" hostname="8c768e2c85c8" time="21.219">
+  <properties/>
+  <testcase name="fullEqual[34]" classname="dev.apexrelay.ReleaseSafetyTest" time="11.143"/>
+  <testcase name="fullEqual" classname="dev.apexrelay.ReleaseSafetyTest" time="7.075"/>
+  <testcase name="fullLater[34]" classname="dev.apexrelay.ReleaseSafetyTest" time="0.215"/>
+  <testcase name="fullLater" classname="dev.apexrelay.ReleaseSafetyTest" time="0.296"/>
+  <testcase name="dashboardEqual[34]" classname="dev.apexrelay.ReleaseSafetyTest" time="0.365"/>
+  <testcase name="dashboardEqual" classname="dev.apexrelay.ReleaseSafetyTest" time="0.493"/>
+  <testcase name="dashboardLater[34]" classname="dev.apexrelay.ReleaseSafetyTest" time="0.306"/>
+  <testcase name="dashboardLater" classname="dev.apexrelay.ReleaseSafetyTest" time="0.44"/>
+  <testcase name="dashboardEarlier[34]" classname="dev.apexrelay.ReleaseSafetyTest" time="0.369"/>
+  <testcase name="dashboardEarlier" classname="dev.apexrelay.ReleaseSafetyTest" time="0.213"/>
+  <testcase name="fullEarlier[34]" classname="dev.apexrelay.ReleaseSafetyTest" time="0.17"/>
+  <testcase name="fullEarlier" classname="dev.apexrelay.ReleaseSafetyTest" time="0.133"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+Invalid ID 0x00000000.
+]]></system-err>
+</testsuite>
