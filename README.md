@@ -1,10 +1,8 @@
-# ApexRelay
-A GPT-6.3 Astra vibe-coded application for Windows 10/11 and Android 8+ that converts sim racing games force feedback info into smartphone vibrations while also providing a driving interface, just like if you're playing a mobile racing game.
+# Apex Relay 0.4.0
 
-## Important note
-This is not a serious project and I only made this to satisfy a need that I want and existing apps that does a similar purpose does not fulfill. I am sharing it here so anyone else can try out my solution. Once I feel like this project is satisfactory (or my AI credits dry up), development will stop. Files are also available on my public NAS shared files site [here](https://estenba-server.tail0cd9e1.ts.net/shared/ApexRelay/).
+**Android 8+ · Windows 10 or 11 x64**
 
-Below here is entirely from GPT-6.3 Astra creating the README.md file, so bear with me.
+Update **both apps** for automatic USB pairing. Install **ApexRelay.apk** over Android 0.2.1 to keep your preferences. Close the old Windows bridge, then update the installed version or extract the new portable version. Keep your vJoy configuration and game bindings.
 
 ## Choose one Windows version
 

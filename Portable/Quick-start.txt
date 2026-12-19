@@ -1,0 +1,27 @@
+APEX RELAY 0.4.0     |     Windows 10/11 x64     |     Android 8+
+
+1. Close the previous Windows bridge. Install Android 0.4.0 over 0.2.1.
+2. Run ApexBridge.exe and open Apex Relay on your phone in either order.
+3. Connect a data cable and enable USB tethering in Android settings.
+4. Leave USB tethering (auto) selected. The bridge starts and connects
+   automatically on a recognized tether. No PIN is needed.
+5. Wait for USB connected and tap Start Playing. Check inputs before driving.
+
+Drive with vJoy    Default mode. Requires vJoy with X, Y, Z and four buttons.
+Feedback only      Game vibration with a separate wheel or gamepad.
+Link test          Test the controls and vibration without a game or driver.
+
+To change mode, stop the bridge, choose your settings and start it again.
+If vJoy is missing, choose Link test, then click Start bridge.
+
+USB reconnects when tethering returns. After Disconnect on Android, select
+Link setup > Auto USB. After Stop bridge on Windows, click Start bridge.
+
+For trusted Wi-Fi or if USB is not recognized, select the PC adapter by IP
+and start the bridge. On Android, choose Link setup > Use PIN. Enter the
+six digits and the PC address shown on Windows, then tap Connect.
+
+F1 opens the setup guide. F5 refreshes the adapter list while stopped.
+Connect only to a trusted PC and phone. The bridge uses UDP port 40193.
+The portable edition needs no installation. Close it and delete its
+folder to remove it. The Windows program and installer are unsigned.
