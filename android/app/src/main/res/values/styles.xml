@@ -1,0 +1,16 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#090D12</item>
+        <item name="android:colorAccent">#D6FF48</item>
+        <item name="android:navigationBarColor">#090D12</item>
+        <item name="android:statusBarColor">#090D12</item>
+    </style>
+    <style name="Panel" parent="android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:colorAccent">#D6FF48</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowMinWidthMajor">0dp</item>
+        <item name="android:windowMinWidthMinor">0dp</item>
+        <item name="android:backgroundDimAmount">0.8</item>
+    </style>
+</resources>

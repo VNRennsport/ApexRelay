@@ -1,0 +1,4 @@
+Apex Relay Bridge 0.4.0
+This software uses the Go runtime, x/sys, x/image, gg and Barlow fonts.
+Portions of this software are copyright (c) The FreeType Project (www.freetype.org). All rights reserved.
+Third-party license texts follow.
